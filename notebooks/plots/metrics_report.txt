@@ -1,0 +1,13 @@
+Selected Model: XGBoost
+Model Accuracy (Filtered): 0.8660
+
+Classification Report:
+              precision    recall  f1-score   support
+
+         Low       0.00      0.00      0.00        78
+      Medium       0.82      0.39      0.53        85
+        High       0.87      1.00      0.93       837
+
+    accuracy                           0.87      1000
+   macro avg       0.56      0.46      0.49      1000
+weighted avg       0.80      0.87      0.82      1000

@@ -1,0 +1,16 @@
+fastapi
+uvicorn
+pydantic
+python-dotenv
+pillow
+pytesseract
+scikit-learn
+xgboost
+shap
+motor
+requests
+python-multipart
+pyzbar
+pandas
+matplotlib
+joblib
