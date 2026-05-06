@@ -1,14 +1,28 @@
 import sqlite3
 import os
+import json
+
+# --- Try loading MongoDB ---
+MONGO_AVAILABLE = False
+try:
+    import pymongo
+    MONGO_URI = os.getenv("MONGODB_URI", "mongodb://localhost:27017")
+    mongo_client = pymongo.MongoClient(MONGO_URI, serverSelectionTimeoutMS=1500)
+    mongo_db = mongo_client["nutrivisionx_db"]
+    mongo_client.server_info() # Trigger connection check
+    MONGO_AVAILABLE = True
+    print(f"✅ MongoDB successfully connected at {MONGO_URI}. Dual-database mode activated.")
+except Exception as e:
+    print(f"⚠️ MongoDB not detected ({e}). Falling back to SQLite only mode.")
 
 DB_PATH = os.getenv("DB_PATH", "app.db")
 
-# --- Initialize Database ---
+# --- Initialize Database (SQLite) ---
 def init_db():
     conn = sqlite3.connect(DB_PATH, timeout=15)
     cur = conn.cursor()
 
-    # Users table with health profile fields
+    # Users table
     cur.execute("""
     CREATE TABLE IF NOT EXISTS users (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -67,6 +81,16 @@ def save_user(user: dict):
         ))
         conn.commit()
         uid = cur.lastrowid
+        
+        # --- MongoDB Sync ---
+        if MONGO_AVAILABLE:
+            try:
+                user_copy = user.copy()
+                user_copy['sqlite_id'] = uid
+                mongo_db.users.insert_one(user_copy)
+            except Exception as e:
+                print(f"MongoDB Sync Error: {e}")
+
         return uid
     except sqlite3.IntegrityError:
         return -1 # indicates conflict
@@ -95,7 +119,6 @@ def get_user_by_id(user_id: int):
 def authenticate_user(username: str, password_attempt: str):
     conn = sqlite3.connect(DB_PATH, timeout=15)
     cur = conn.cursor()
-    # The frontend is currently using the Email field as the password input!
     cur.execute("SELECT id, username FROM users WHERE username=? AND email=?", (username, password_attempt))
     row = cur.fetchone()
     conn.close()
@@ -112,6 +135,16 @@ def save_search(search: dict):
     conn.commit()
     sid = cur.lastrowid
     conn.close()
+    
+    # --- MongoDB Sync ---
+    if MONGO_AVAILABLE:
+        try:
+            search_copy = search.copy()
+            search_copy['sqlite_id'] = sid
+            mongo_db.searches.insert_one(search_copy)
+        except:
+            pass
+
     return sid
 
 def get_searches(user_id: int, limit: int = 50):
@@ -131,6 +164,16 @@ def save_scan(scan: dict):
     conn.commit()
     sid = cur.lastrowid
     conn.close()
+
+    # --- MongoDB Sync ---
+    if MONGO_AVAILABLE:
+        try:
+            scan_copy = scan.copy()
+            scan_copy['sqlite_id'] = sid
+            mongo_db.scans.insert_one(scan_copy)
+        except:
+            pass
+
     return sid
 
 def get_scans(user_id: int = None, limit: int = 50):
